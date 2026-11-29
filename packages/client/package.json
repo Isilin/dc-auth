@@ -1,6 +1,6 @@
 {
   "name": "@isilin/dc-auth-client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Sign-in through dc-auth (OpenID Connect) for Hono apps: login, callback, local sessions, back-channel logout.",
   "license": "MIT",
   "type": "module",
