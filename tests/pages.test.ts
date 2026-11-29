@@ -210,6 +210,14 @@ describe('dc-auth pages', () => {
       async () => '',
     );
     expect(clients.join('\n')).toMatch(/Client secret \(shown once\): \S{20,}/);
+
+    // Only a redirect URI: no post-logout list sent.
+    const minimal = await runCommand(
+      server.auth,
+      ['client:create', 'minimal', '--redirect', 'https://app.example/cb'],
+      async () => '',
+    );
+    expect(minimal.join('\n')).toContain('Client minimal registered.');
     const listed = await runCommand(
       server.auth,
       ['client:list'],

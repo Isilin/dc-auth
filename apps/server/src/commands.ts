@@ -195,7 +195,10 @@ export const registerClient = (auth: Auth, client: ClientRegistration) =>
       body: {
         client_name: client.name,
         redirect_uris: [...client.redirectUris],
-        post_logout_redirect_uris: [...(client.postLogoutRedirectUris ?? [])],
+        // Better Auth refuses an empty list: left out when there is none.
+        ...(client.postLogoutRedirectUris?.length
+          ? { post_logout_redirect_uris: [...client.postLogoutRedirectUris] }
+          : {}),
         ...(client.backchannelLogoutUri
           ? { backchannel_logout_uri: client.backchannelLogoutUri }
           : {}),
