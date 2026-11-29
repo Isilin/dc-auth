@@ -1,0 +1,67 @@
+name: 'Release'
+
+# release-please keeps one release PR per component (server, client package)
+# open on main. Merging it tags the release, then:
+# - server: the image is built and deployed to forge (deploy-prod.yml);
+# - client: the package is published to npm (trusted publishing, provenance).
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      server_released: ${{ steps.release.outputs['apps/server--release_created'] }}
+      server_tag: ${{ steps.release.outputs['apps/server--tag_name'] }}
+      client_released: ${{ steps.release.outputs['packages/client--release_created'] }}
+      client_tag: ${{ steps.release.outputs['packages/client--tag_name'] }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  deploy:
+    needs: release-please
+    if: needs.release-please.outputs.server_released == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy-prod.yml
+    with:
+      ref: ${{ needs.release-please.outputs.server_tag }}
+    secrets: inherit
+
+  publish-client:
+    needs: release-please
+    if: needs.release-please.outputs.client_released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm trusted publishing (OIDC): no npm token stored here.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.client_tag }}
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: '26'
+          cache: true
+
+      - name: Build the client package
+        run: pnpm --filter ./packages/client build
+
+      - name: Publish to npm
+        working-directory: packages/client
+        run: npm publish --provenance --access public

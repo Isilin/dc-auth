@@ -1,0 +1,91 @@
+name: 'Deploy prod'
+
+# Builds the production image on GitHub Actions (never on forge), pushes it to
+# GHCR, then asks Coolify to pull it and restart dc-auth.
+#
+# - Called by release-please.yml after each server release (ref = its tag).
+# - Run by hand to deploy or roll back: Actions > Deploy prod > Run workflow,
+#   with a tag (dc-auth-server-v0.1.0) or a branch (main).
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to deploy (release tag)'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to deploy: a release tag, or a branch'
+        required: true
+        default: 'main'
+        type: string
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/isilin/dc-auth
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout ${{ inputs.ref }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      # Docker tags allow [A-Za-z0-9_.-]: feature/x -> feature-x.
+      - name: Image tag
+        id: tag
+        env:
+          REF: ${{ inputs.ref }}
+        run: echo "tag=$(printf '%s' "$REF" | tr -c 'A-Za-z0-9_.-' '-')" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  coolify:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # Coolify's app runs the :latest image: a deploy pulls it again.
+      # Since Coolify 4.7, /deploy only accepts POST.
+      - name: Trigger the Coolify deployment
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
+        run: |
+          if [ -z "$COOLIFY_URL" ] || [ -z "$COOLIFY_TOKEN" ] || [ -z "$COOLIFY_APP_UUID" ]; then
+            echo "::warning::Coolify secrets are not set: image pushed, nothing deployed."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --request POST \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP_UUID"

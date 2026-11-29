@@ -1,0 +1,27 @@
+{
+  "name": "@isilin/dc-auth-server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vpx --watch --env-file=.env.local src/node.ts",
+    "dev:local": "vpx scripts/dev-pglite.ts",
+    "build": "vp pack",
+    "start": "node dist/index.js",
+    "db:generate": "vpx scripts/db-generate.ts"
+  },
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.7.28",
+    "@hono/node-server": "^2.1.11",
+    "bcryptjs": "^3.0.3",
+    "better-auth": "1.7.28",
+    "better-call": "1.4.6",
+    "hono": "^4.13.23",
+    "kysely": "0.29.9",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@isilin/dc-auth-client": "workspace:*",
+    "@types/pg": "8.23.1"
+  }
+}

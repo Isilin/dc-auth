@@ -1,0 +1,26 @@
+{
+  "name": "dc-auth-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "check": "vp check",
+    "check:fix": "vp check --fix",
+    "test": "vp test run",
+    "build": "pnpm --filter ./packages/client build && pnpm --filter ./apps/server build",
+    "dev": "pnpm --filter ./apps/server dev",
+    "db:generate": "pnpm --filter ./apps/server db:generate",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "^26.6.4",
+    "hono": "^4.13.23",
+    "typescript": "~7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

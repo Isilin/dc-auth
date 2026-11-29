@@ -1,0 +1,54 @@
+{
+  "name": "@isilin/dc-auth-client",
+  "version": "0.0.0",
+  "description": "Sign-in through dc-auth (OpenID Connect) for Hono apps: login, callback, local sessions, back-channel logout.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Isilin/dc-auth.git",
+    "directory": "packages/client"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./pg": {
+      "types": "./dist/pg.d.ts",
+      "default": "./dist/pg.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "vp pack"
+  },
+  "dependencies": {
+    "jose": "^6.2.18",
+    "openid-client": "^6.9.1"
+  },
+  "peerDependencies": {
+    "hono": "^4.13.0",
+    "pg": "^8.20.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "hono": "^4.13.23",
+    "pg": "8.23.1"
+  }
+}

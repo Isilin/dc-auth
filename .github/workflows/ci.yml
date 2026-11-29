@@ -1,0 +1,109 @@
+name: 'CI'
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Vite+ (vp) with Node 26 and the pnpm of package.json (packageManager).
+      # Installs the dependencies (frozen lockfile on CI).
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: '26'
+          cache: true
+
+      - name: Check (format, lint, types)
+        run: vp check
+
+      # dc-auth on PGlite, an app signing in through it, a simulated browser.
+      - name: Tests
+        run: vp test run
+
+      - name: Build the server and the client package
+        run: pnpm build
+
+      # Better Auth's schema must match the migrations.
+      - name: No pending schema change
+        run: pnpm db:generate | grep -q 'No schema changes.'
+
+  # The production image migrates a real Postgres 18 (provisioned like
+  # forge-pg: non-superuser role, ICU collation) and serves.
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: dc-auth:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test with Postgres 18
+        run: |
+          docker network create ci
+          docker run -d --name pg --network ci -e POSTGRES_PASSWORD=ci postgres:18-alpine
+          # Over TCP: the image first runs a temporary server for its init
+          # (Unix socket only), then restarts it.
+          for _ in $(seq 1 30); do
+            docker exec pg pg_isready -h 127.0.0.1 -U postgres -q && break
+            sleep 1
+          done
+          docker exec pg psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE dc_auth_app LOGIN PASSWORD 'ci'" \
+            -c "CREATE DATABASE dc_auth OWNER dc_auth_app LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'en_US.utf8' TEMPLATE template0" \
+            -c "REVOKE CONNECT ON DATABASE dc_auth FROM PUBLIC"
+          docker run -d --name app --network ci -p 3000:3000 \
+            -e DATABASE_URL=postgres://dc_auth_app:ci@pg:5432/dc_auth \
+            -e BETTER_AUTH_URL=https://dc-auth.example \
+            -e BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-secret \
+            dc-auth:ci
+          for _ in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:3000/health && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3000/health | grep -q '"ok"'
+          curl -sf http://127.0.0.1:3000/api/auth/.well-known/openid-configuration \
+            | grep -q '"issuer":"https://dc-auth.example/api/auth"'
+          curl -sf http://127.0.0.1:3000/connexion | grep -q 'Identifiant (5 chiffres)'
+          # Operator CLI: the first admin, then an app.
+          docker exec app node dist/cli.js admin:create 00001 Admin CI | grep -q '^Password: '
+          docker exec app node dist/cli.js client:create ci \
+            --redirect https://app.example/api/auth/callback | grep -q '^Client secret'
+          # Restart: nothing left to apply.
+          docker restart app
+          for _ in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:3000/health && break
+            sleep 1
+          done
+          docker logs app 2>&1 | grep -q 'Database up to date'
+
+      - name: Container logs
+        if: always()
+        run: docker logs app || true

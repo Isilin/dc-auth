@@ -1,0 +1,13 @@
+# Rebuilt inside the image.
+**/node_modules
+**/dist
+
+# Never sent to the build context.
+.env*
+.git
+.github
+.claude
+coverage
+*.log
+test-results
+playwright-report
