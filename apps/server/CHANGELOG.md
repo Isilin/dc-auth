@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/Isilin/dc-auth/compare/dc-auth-server-v0.1.0...dc-auth-server-v0.1.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* sign out back to the Vercel previews with wildcard post-logout URIs ([7d936d3](https://github.com/Isilin/dc-auth/commit/7d936d36569de3d71e8f2a6a95f69ca132b7e08a))
+* sign out back to the Vercel previews with wildcard post-logout URIs ([13625e0](https://github.com/Isilin/dc-auth/commit/13625e0db8b5495901b9e73ef01bd5db2bb1ceaf))
+
 ## 0.1.0 (2026-11-29)
 
 
