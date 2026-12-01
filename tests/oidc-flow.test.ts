@@ -198,24 +198,104 @@ describe('sign-in through dc-auth', () => {
     expect(again.url.pathname).toBe('/connexion');
   });
 
-  it('accepts the preview hosts of a wildcard redirect', async () => {
-    const preview = 'https://app-git-feature-isilin-team.vercel.app';
-    const registered = await registerTestClient(server.auth, preview, {
-      redirectOrigin: 'https://app-*-isilin-team.vercel.app',
-    });
-    await makeClientApp(server, network, preview, registered);
-    await createAccount(server.auth, '66666', PASSWORD);
-    const browser = makeBrowser(network, '198.51.100.66');
+  describe('wildcard redirects (Vercel previews)', () => {
+    const PREVIEW = 'https://app-git-feature-isilin-team.vercel.app';
+    const NOT_REGISTERED =
+      'The requested post-logout redirect was not registered.';
+    let previewClientId = '';
 
-    const login = await browser.get(
-      `${preview}/api/auth/login?return=/tableau`,
-    );
-    const oauthQuery = hiddenField(await login.response.text(), 'oauth_query');
-    const result = await browser.submit('https://dc-auth.test/connexion', {
-      username: '66666',
-      password: PASSWORD,
-      oauth_query: oauthQuery ?? '',
+    beforeAll(async () => {
+      // Sign-in and post-logout URIs both registered as patterns.
+      const registered = await registerTestClient(server.auth, PREVIEW, {
+        redirectOrigin: 'https://app-*-isilin-team.vercel.app',
+      });
+      previewClientId = registered.clientId;
+      await makeClientApp(server, network, PREVIEW, registered);
     });
-    expect(result.url.href).toBe(`${preview}/tableau`);
+
+    const signInOnPreview = async (dreadcastId: string, ip: string) => {
+      await createAccount(server.auth, dreadcastId, PASSWORD);
+      const browser = makeBrowser(network, ip);
+      const login = await browser.get(
+        `${PREVIEW}/api/auth/login?return=/tableau`,
+      );
+      const oauthQuery = hiddenField(
+        await login.response.text(),
+        'oauth_query',
+      );
+      const result = await browser.submit('https://dc-auth.test/connexion', {
+        username: dreadcastId,
+        password: PASSWORD,
+        oauth_query: oauthQuery ?? '',
+      });
+      return { browser, result };
+    };
+
+    const endSessionUrlOf = async (browser: ReturnType<typeof makeBrowser>) => {
+      const logout = await browser.post(`${PREVIEW}/api/auth/logout`);
+      const { endSessionUrl } = (await logout.json()) as {
+        endSessionUrl: string;
+      };
+      return new URL(endSessionUrl);
+    };
+
+    it('accepts the preview hosts of a wildcard redirect', async () => {
+      const { result } = await signInOnPreview('66666', '198.51.100.66');
+      expect(result.url.href).toBe(`${PREVIEW}/tableau`);
+    });
+
+    it('signs out back to the preview host', async () => {
+      const { browser } = await signInOnPreview('66667', '198.51.100.67');
+      const endSessionUrl = await endSessionUrlOf(browser);
+      expect(endSessionUrl.searchParams.get('post_logout_redirect_uri')).toBe(
+        `${PREVIEW}/`,
+      );
+
+      const end = await browser.get(endSessionUrl.href);
+      expect(end.url.href).toBe(`${PREVIEW}/`);
+      const again = await browser.get(
+        `${PREVIEW}/api/auth/login?return=/tableau`,
+      );
+      expect(again.url.pathname).toBe('/connexion');
+    });
+
+    it('signs out back to the preview host after the confirmation', async () => {
+      // No id_token_hint (the app session is gone): dc-auth asks first.
+      const { browser } = await signInOnPreview('66668', '198.51.100.68');
+      const endSessionUrl = new URL(`${ISSUER}/oauth2/end-session`);
+      endSessionUrl.searchParams.set('client_id', previewClientId);
+      endSessionUrl.searchParams.set('post_logout_redirect_uri', `${PREVIEW}/`);
+
+      const confirmation = await browser.get(endSessionUrl.href);
+      const html = await confirmation.response.text();
+      expect(html).toContain('Confirm logout');
+      const action = /action="([^"]+)"/.exec(html)?.[1] ?? '';
+      const end = await browser.submit(action, { action: 'confirm' });
+      expect(end.url.href).toBe(`${PREVIEW}/`);
+    });
+
+    it.each([
+      ['another host', 'https://evil.test/', '77771'],
+      [
+        'two labels for the *',
+        'https://app-git-a.b-isilin-team.vercel.app/',
+        '77772',
+      ],
+      ['another path', `${PREVIEW}/autre`, '77773'],
+    ])(
+      'refuses a post-logout redirect to %s',
+      async (_case, foreign, dreadcastId) => {
+        const { browser } = await signInOnPreview(
+          dreadcastId,
+          `198.51.100.${dreadcastId.slice(-1)}7`,
+        );
+        const endSessionUrl = await endSessionUrlOf(browser);
+        endSessionUrl.searchParams.set('post_logout_redirect_uri', foreign);
+
+        const end = await browser.get(endSessionUrl.href);
+        expect(end.url.origin).toBe('https://dc-auth.test');
+        expect(await end.response.text()).toContain(NOT_REGISTERED);
+      },
+    );
   });
 });

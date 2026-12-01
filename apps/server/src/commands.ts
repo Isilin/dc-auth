@@ -17,7 +17,9 @@ export const USAGE = `Usage: node dist/cli.js <command>
   client:create <name> --redirect <uri> [--redirect <uri>...]
                 [--post-logout <uri>...] [--backchannel <uri>]
                                  Registers an app (OpenID Connect client),
-                                 prints its client id and secret
+                                 prints its client id and secret. A * in
+                                 the host of a --redirect or --post-logout
+                                 URI stands for one DNS label (previews)
   client:list                    Lists the registered apps`;
 
 export interface ImportedAccount {

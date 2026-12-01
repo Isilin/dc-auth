@@ -46,7 +46,8 @@ export const matchesWildcardRedirect = (
 
 /**
  * Exact matching (Better Auth's own result) first, then the wildcard
- * patterns registered for the client. Only trusted clients exist (created by
+ * patterns registered for the client: its redirect URIs at sign-in, its
+ * post-logout redirect URIs at the end-session endpoint (patched plugin). Only trusted clients exist (created by
  * the admin CLI), so a pattern is always one of ours.
  */
 export const validateRedirectUri = (
