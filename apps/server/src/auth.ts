@@ -139,6 +139,9 @@ export const createAuth = ({
         consentPage: LOGIN_PAGE,
         scopes: ['openid', 'profile'],
         requireOpenId: true,
+        // Sign-in and post-logout redirects alike: the plugin only applies
+        // it to sign-in, patches/@better-auth__oauth-provider@1.7.28.patch
+        // extends it to the end-session endpoint.
         validateRedirectUri,
         allowInsecureRedirectUri: allowLocalhost,
         customIdTokenClaims: ({ user }) => ({

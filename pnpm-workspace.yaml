@@ -10,3 +10,5 @@ catalog:
   vite-plus: 1.8.0
 overrides:
   vite@*: 'catalog:'
+patchedDependencies:
+  '@better-auth/oauth-provider@1.7.28': patches/@better-auth__oauth-provider@1.7.28.patch

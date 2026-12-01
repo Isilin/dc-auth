@@ -1,0 +1,80 @@
+diff --git a/dist/authorize-QdQa8Sf6.mjs b/dist/authorize-QdQa8Sf6.mjs
+index 6da828126710e7f17ef8a99cee2819427eae6769..69ac558cbdd26a0af96586c49bf236cbb1ec2608
+--- a/dist/authorize-QdQa8Sf6.mjs
++++ b/dist/authorize-QdQa8Sf6.mjs
+@@ -3271,9 +3271,25 @@ async function verifyLogoutHint(ctx, opts, hint, client) {
+ 		return null;
+ 	}
+ }
+-function getRegisteredLogoutRedirect(client, requestedURI, state) {
++/**
++* dc-auth patch: the `validateRedirectUri` option also decides the
++* post-logout redirects, as it does for the authorize endpoint (exact match
++* first, then the option with the exact result as its default).
++*/
++async function isRegisteredLogoutRedirect(opts, client, requestedURI) {
++	const registeredUris = client.postLogoutRedirectUris ?? [];
++	const matched = registeredUris.includes(requestedURI);
++	if (!opts.validateRedirectUri) return matched;
++	if (!isSafeCustomRedirectUri(requestedURI)) return false;
++	try {
++		return Boolean(await opts.validateRedirectUri(requestedURI, registeredUris, matched));
++	} catch {
++		return false;
++	}
++}
++async function getRegisteredLogoutRedirect(opts, client, requestedURI, state) {
+ 	if (!requestedURI) return { invalid: false };
+-	if (!client.postLogoutRedirectUris?.includes(requestedURI)) return { invalid: true };
++	if (!await isRegisteredLogoutRedirect(opts, client, requestedURI)) return { invalid: true };
+ 	if (!state) return {
+ 		uri: requestedURI,
+ 		invalid: false
+@@ -3289,9 +3305,9 @@ function getRegisteredLogoutRedirect(client, requestedURI, state) {
+ 		return { invalid: true };
+ 	}
+ }
+-function getLogoutConfirmationContext(client, request) {
++async function getLogoutConfirmationContext(opts, client, request) {
+ 	if (!request.post_logout_redirect_uri) return {};
+-	if (getRegisteredLogoutRedirect(client, request.post_logout_redirect_uri, request.state).invalid) return { redirectInvalid: true };
++	if ((await getRegisteredLogoutRedirect(opts, client, request.post_logout_redirect_uri, request.state)).invalid) return { redirectInvalid: true };
+ 	return {
+ 		clientId: client.clientId,
+ 		postLogoutRedirectUri: request.post_logout_redirect_uri,
+@@ -3304,7 +3320,7 @@ async function getConfirmedLogoutRedirect(ctx, opts, state) {
+ 	if (!isRedirectUriTransportAllowed(opts, state.postLogoutRedirectUri)) return { invalid: true };
+ 	const client = await getLogoutClient(ctx, opts, state.clientId);
+ 	if (!client || client.disabled || !client.enableEndSession) return { invalid: true };
+-	return getRegisteredLogoutRedirect(client, state.postLogoutRedirectUri, state.state);
++	return getRegisteredLogoutRedirect(opts, client, state.postLogoutRedirectUri, state.state);
+ }
+ async function confirmationRequired(ctx, currentSession, confirmation = {}) {
+ 	if (!currentSession) {
+@@ -3364,7 +3380,7 @@ async function rpInitiatedLogoutEndpoint(ctx, opts) {
+ 			if (!client) return logoutProtocolError(ctx, "BAD_REQUEST", "invalid_client", "The logout client does not exist");
+ 			if (client.disabled) return logoutProtocolError(ctx, "BAD_REQUEST", "invalid_client", "The logout client is disabled");
+ 			if (!client.enableEndSession) return logoutProtocolError(ctx, "UNAUTHORIZED", "invalid_client", "The client is not allowed to initiate logout");
+-			confirmation = getLogoutConfirmationContext(client, request);
++			confirmation = await getLogoutConfirmationContext(opts, client, request);
+ 		}
+ 		return confirmationRequired(ctx, currentSession, confirmation);
+ 	}
+@@ -3377,14 +3393,14 @@ async function rpInitiatedLogoutEndpoint(ctx, opts) {
+ 	if (!client.enableEndSession) return logoutProtocolError(ctx, "UNAUTHORIZED", "invalid_client", "The client is not allowed to initiate logout");
+ 	const idTokenPayload = await verifyLogoutHint(ctx, opts, request.id_token_hint, client);
+ 	if (!idTokenPayload) {
+-		if (currentSession && isBrowserNavigation(ctx)) return confirmationRequired(ctx, currentSession, request.client_id ? getLogoutConfirmationContext(client, request) : {});
++		if (currentSession && isBrowserNavigation(ctx)) return confirmationRequired(ctx, currentSession, request.client_id ? await getLogoutConfirmationContext(opts, client, request) : {});
+ 		return logoutProtocolError(ctx, "UNAUTHORIZED", "invalid_token", "The id_token_hint is invalid");
+ 	}
+ 	const sessionId = idTokenPayload.sid;
+ 	const hintedSession = await findHintedSession(ctx, sessionId);
+ 	const matchesCurrentSession = currentSession?.session.id === sessionId;
+-	if (currentSession && !matchesCurrentSession) return confirmationRequired(ctx, currentSession, getLogoutConfirmationContext(client, request));
+-	const redirect = getRegisteredLogoutRedirect(client, request.post_logout_redirect_uri, request.state);
++	if (currentSession && !matchesCurrentSession) return confirmationRequired(ctx, currentSession, await getLogoutConfirmationContext(opts, client, request));
++	const redirect = await getRegisteredLogoutRedirect(opts, client, request.post_logout_redirect_uri, request.state);
+ 	const sessionToDelete = hintedSession ?? (matchesCurrentSession ? currentSession?.session : null);
+ 	if (sessionToDelete) await deleteLogoutSession(ctx, sessionToDelete);
+ 	if (matchesCurrentSession) deleteSessionCookie(ctx);

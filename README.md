@@ -44,7 +44,11 @@ Chaîne d'outils : pnpm + Vite+ (`vp`), comme knx et Dreadcast Simulator.
 | `pnpm db:generate [nom]`                | écrit la migration suivante après un changement de plugin ou de version de Better Auth |
 
 Better Auth est figé (`1.7.28`) : le plugin OAuth provider est récent, une montée de version passe par
-les tests d'intégration et `pnpm db:generate`.
+les tests d'intégration et `pnpm db:generate`. Il est aussi patché
+(`patches/@better-auth__oauth-provider@1.7.28.patch`) : l'option `validateRedirectUri` du plugin,
+qui accepte les `*`, ne valait que pour la connexion ; le patch l'applique aussi aux URI de
+déconnexion. À chaque montée de version, refaire le patch (`pnpm patch`) ou le retirer si le plugin
+le fait lui-même.
 
 ## Exploitation (CLI dans le conteneur)
 
@@ -74,13 +78,13 @@ node dist/cli.js client:create knx \
 node dist/cli.js client:create knx-dev \
   --redirect 'https://knx-*-isilin-team.vercel.app/api/auth/callback' \
   --redirect http://localhost:5173/api/auth/callback \
+  --post-logout 'https://knx-*-isilin-team.vercel.app/' \
   --post-logout http://localhost:5173/
 ```
 
-Dans une URI de retour (`--redirect`), `*` remplace **un seul libellé** du nom d'hôte
-(`[a-z0-9-]+`) : chemin, port et schéma restent exacts. C'est réservé aux previews. Les URI de
-déconnexion (`--post-logout`) restent exactes : sur une preview, la déconnexion ferme la session de
-l'app mais ne revient pas sur la preview.
+Dans une URI de retour (`--redirect`) comme de déconnexion (`--post-logout`), `*` remplace **un
+seul libellé** du nom d'hôte (`[a-z0-9-]+`) : chemin, port et schéma restent exacts. C'est réservé
+aux previews.
 
 Côté app (Hono) :
 
