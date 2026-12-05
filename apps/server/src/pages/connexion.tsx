@@ -1,4 +1,5 @@
 import { Layout, Notice } from './layout.js';
+import { NEUTRAL_THEME, type AppTheme } from './themes.js';
 
 /**
  * Sign-in form. `oauthQuery` is the signed query an app's authorization
@@ -9,15 +10,26 @@ export const ConnexionPage = ({
   returnTo,
   username = '',
   error,
+  theme = NEUTRAL_THEME,
 }: {
   oauthQuery?: string;
   returnTo?: string;
   username?: string;
   error?: string;
+  /** Look and name of the app whose authorization request led here. */
+  theme?: AppTheme;
 }) => (
-  <Layout title="Connexion" narrow>
+  <Layout title="Connexion" narrow theme={theme}>
     <h1>Connexion</h1>
-    <p class="lead">Avec l'identifiant de ton personnage Dreadcast.</p>
+    {theme.label ? (
+      <p class="lead">
+        Pour continuer vers <strong>{theme.label}</strong>, avec l'identifiant
+        de votre personnage Dreadcast : le même compte sert à tous les outils
+        Dreadcast.
+      </p>
+    ) : (
+      <p class="lead">Avec l'identifiant de votre personnage Dreadcast.</p>
+    )}
     {error ? <Notice kind="error">{error}</Notice> : null}
     <form method="post" action="/connexion" class="stack">
       {oauthQuery ? (
@@ -50,7 +62,7 @@ export const ConnexionPage = ({
       <button type="submit">Se connecter</button>
     </form>
     <p class="muted">
-      Pas de compte, ou mot de passe oublié ? Demande à l'admin des outils
+      Pas de compte, ou mot de passe oublié ? Demandez à l'admin des outils
       Dreadcast.
     </p>
   </Layout>

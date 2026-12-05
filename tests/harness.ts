@@ -100,10 +100,13 @@ export const createAccount = async (
 export const registerTestClient = async (
   auth: Auth,
   origin: string,
-  { redirectOrigin = origin }: { redirectOrigin?: string } = {},
+  {
+    redirectOrigin = origin,
+    name = 'test app',
+  }: { redirectOrigin?: string; name?: string } = {},
 ) => {
   const client = await registerClient(auth, {
-    name: 'test app',
+    name,
     redirectUris: [`${redirectOrigin}/api/auth/callback`],
     postLogoutRedirectUris: [`${redirectOrigin}/`],
     backchannelLogoutUri: `${origin}/api/auth/backchannel-logout`,

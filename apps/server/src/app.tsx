@@ -8,6 +8,12 @@ import { AdminPage, type AccountRow, type AdminNotice } from './pages/admin.js';
 import { ComptePage } from './pages/compte.js';
 import { ConnexionPage } from './pages/connexion.js';
 import type { SignedInUser } from './pages/layout.js';
+import {
+  clientIdOf,
+  NEUTRAL_THEME,
+  themeForClient,
+  type AppTheme,
+} from './pages/themes.js';
 import { generatePassword } from './passwords.js';
 
 export interface AppDeps {
@@ -51,7 +57,7 @@ const errorCode = (error: unknown): string =>
 
 const SIGN_IN_ERRORS: Readonly<Record<number, string>> = {
   403: 'Ce compte est désactivé.',
-  429: 'Trop de tentatives : réessaie dans quelques minutes.',
+  429: 'Trop de tentatives : réessayez dans quelques minutes.',
 };
 
 export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
@@ -101,7 +107,23 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
 
   // --- Sign-in ---------------------------------------------------------------
 
-  app.get('/connexion', (c) => {
+  /** Look of the app whose authorization request the sign-in resumes. */
+  const themeOf = async (oauthQuery: string | undefined): Promise<AppTheme> => {
+    const clientId = clientIdOf(oauthQuery);
+    if (!clientId) {
+      return NEUTRAL_THEME;
+    }
+    const context = await auth.$context;
+    const client = await context.adapter
+      .findOne<{ name?: string | null }>({
+        model: 'oauthClient',
+        where: [{ field: 'clientId', value: clientId }],
+      })
+      .catch(() => null);
+    return themeForClient(client?.name);
+  };
+
+  app.get('/connexion', async (c) => {
     const url = new URL(c.req.url);
     // An app's authorization request lands here with its signed query.
     const oauthQuery = url.searchParams.has('sig')
@@ -111,6 +133,7 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
       <ConnexionPage
         oauthQuery={oauthQuery}
         returnTo={localPath(url.searchParams.get('retour'))}
+        theme={await themeOf(oauthQuery)}
       />,
     );
   });
@@ -152,6 +175,7 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
           returnTo={returnTo}
           username={username}
           error={SIGN_IN_ERRORS[response.status] ?? 'Identifiants invalides.'}
+          theme={await themeOf(oauthQuery)}
         />,
         response.status === 429 ? 429 : 401,
       );
@@ -217,7 +241,7 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
         code === 'PASSWORD_TOO_SHORT' || code === 'PASSWORD_TOO_LONG'
           ? 'Le nouveau mot de passe doit faire entre 10 et 72 caractères.'
           : response.status === 429
-            ? 'Trop de tentatives : réessaie dans quelques minutes.'
+            ? 'Trop de tentatives : réessayez dans quelques minutes.'
             : 'Mot de passe actuel incorrect.';
       return c.html(<ComptePage user={user} error={error} />, 400);
     }
@@ -378,7 +402,7 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
     if (userId === user.id) {
       return {
         kind: 'error',
-        message: 'Impossible de désactiver ton propre compte.',
+        message: 'Impossible de désactiver votre propre compte.',
       };
     }
     await auth.api.banUser({ body: { userId }, headers });
@@ -402,11 +426,11 @@ export const createApp = ({ auth, baseURL, checkDatabase }: AppDeps) => {
     if (userId === user.id) {
       return {
         kind: 'error',
-        message: 'Impossible de supprimer ton propre compte.',
+        message: 'Impossible de supprimer votre propre compte.',
       };
     }
     if (field(form, 'confirm') !== 'yes') {
-      return { kind: 'error', message: 'Coche « sûr » pour confirmer.' };
+      return { kind: 'error', message: 'Cochez « sûr » pour confirmer.' };
     }
     const username = await usernameOf(headers, userId);
     await auth.api.revokeUserSessions({ body: { userId }, headers });
