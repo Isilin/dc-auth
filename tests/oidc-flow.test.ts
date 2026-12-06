@@ -114,6 +114,40 @@ describe('sign-in through dc-auth', () => {
     });
   });
 
+  it('stays neutral for an app without a look of its own', async () => {
+    const login = await makeBrowser(network).get(
+      `${APP}/api/auth/login?return=/tableau`,
+    );
+    const html = await login.response.text();
+    expect(html).toContain('data-app="neutral"');
+    expect(html).toContain('identifiant de votre personnage');
+  });
+
+  it('dresses the sign-in in the colours of the app it came from', async () => {
+    const SIMULATOR = 'https://simulator.test';
+    const registered = await registerTestClient(server.auth, SIMULATOR, {
+      name: 'dc-simulator-dev',
+    });
+    await makeClientApp(server, network, SIMULATOR, registered);
+
+    const browser = makeBrowser(network, '198.51.100.40');
+    const login = await browser.get(
+      `${SIMULATOR}/api/auth/login?return=/tableau`,
+    );
+    const html = await login.response.text();
+    expect(html).toContain('data-app="simulator"');
+    expect(html).toContain('<strong>Dreadcast Simulator</strong>');
+
+    // A failed attempt keeps the app's look.
+    const failed = await browser.submit('https://dc-auth.test/connexion', {
+      // An id of its own: failures count per account too.
+      username: '99998',
+      password: 'pas-le-bon',
+      oauth_query: hiddenField(html, 'oauth_query') ?? '',
+    });
+    expect(await failed.response.text()).toContain('data-app="simulator"');
+  });
+
   it('refuses a wrong password, then rate limits', async () => {
     const browser = makeBrowser(network, '198.51.100.1');
     const wrong = await signIn(browser, '12345', 'pas-le-bon-mot');

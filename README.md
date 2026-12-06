@@ -111,6 +111,11 @@ app.get('/api/me', dcAuth.requireUser, (c) => c.json(c.var.user)); // 401 sans s
 Côté navigateur : `signIn()` et `signOut()` de `@isilin/dc-auth-client/browser`. La déconnexion
 ferme aussi la session dc-auth, donc les autres outils.
 
+La page de connexion prend les couleurs de l'app qui y envoie et la nomme (« Pour continuer vers
+Dreadcast Simulator »), d'après le nom du client OIDC : `dc-simulator` et `knx`, ou ces noms suivis
+d'un tiret (`dc-simulator-dev`). Les correspondances sont dans `apps/server/src/pages/themes.ts`,
+les couleurs dans `pages/layout.tsx` ; une app absente de la liste garde le thème neutre.
+
 ## Déploiement
 
 - **Image** : `ghcr.io/isilin/dc-auth`, construite par GitHub Actions (`deploy-prod.yml`), jamais sur

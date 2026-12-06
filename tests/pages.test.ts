@@ -112,7 +112,7 @@ describe('dc-auth pages', () => {
     const unconfirmed = await admin.submit(`${DC_AUTH}/admin/supprimer`, {
       userId,
     });
-    expect(await unconfirmed.response.text()).toContain('Coche « sûr »');
+    expect(await unconfirmed.response.text()).toContain('Cochez « sûr »');
     const deleted = await admin.submit(`${DC_AUTH}/admin/supprimer`, {
       userId,
       confirm: 'yes',

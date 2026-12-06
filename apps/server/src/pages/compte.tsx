@@ -17,7 +17,7 @@ export const ComptePage = ({
     </p>
     {changed ? (
       <Notice kind="ok">
-        Mot de passe changé. Tes autres sessions ont été fermées.
+        Mot de passe changé. Vos autres sessions ont été fermées.
       </Notice>
     ) : null}
     {error ? <Notice kind="error">{error}</Notice> : null}
