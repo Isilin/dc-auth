@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/Isilin/dc-auth/compare/dc-auth-server-v0.1.1...dc-auth-server-v0.2.0) (2026-12-06)
+
+
+### Features
+
+* sign-in page in the colours of the app that sent the visitor, formal French ([47f2c07](https://github.com/Isilin/dc-auth/commit/47f2c07820367ef13406f67fa14cb80d3d94a970))
+* sign-in page in the colours of the app that sent the visitor, formal French ([338188e](https://github.com/Isilin/dc-auth/commit/338188e25d93ea194917018314e55bfba4a4ff9a))
+
 ## [0.1.1](https://github.com/Isilin/dc-auth/compare/dc-auth-server-v0.1.0...dc-auth-server-v0.1.1) (2026-12-01)
 
 
