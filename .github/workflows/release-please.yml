@@ -1,23 +1,38 @@
 name: 'Release'
 
-# release-please keeps one release PR per component (server, client package)
-# open on main. Merging it tags the release, then:
+# Gitflow: feature PRs are squash-merged into `develop`; `main` only ever
+# holds released commits. release-please keeps one release PR open on
+# `develop` for both components (server, client package). Merging it tags
+# the releases, fast-forwards `main` to that exact commit, then:
 # - server: the image is built and deployed to forge (deploy-prod.yml);
 # - client: the package is published to npm (trusted publishing, provenance).
+#
+# Off until the repository variable RELEASES_ENABLED is "true".
 on:
   push:
     branches:
-      - main
+      - develop
+
+# Never run two releases at once (the fast-forward of main must stay ordered).
+concurrency:
+  group: release-please
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   release-please:
+    if: vars.RELEASES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
+      # Needed to create the autorelease labels.
+      issues: write
     outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      # Both components are released by the same merge commit.
+      sha: ${{ steps.release.outputs['apps/server--sha'] || steps.release.outputs['packages/client--sha'] }}
       server_released: ${{ steps.release.outputs['apps/server--release_created'] }}
       server_tag: ${{ steps.release.outputs['apps/server--tag_name'] }}
       client_released: ${{ steps.release.outputs['packages/client--release_created'] }}
@@ -26,11 +41,30 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@v5
         with:
+          target-branch: develop
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  deploy:
+  # Moves main to the released commit. A plain push only fast-forwards: if
+  # main ever diverges from develop, this step fails instead of rewriting
+  # history, and nothing is deployed or published.
+  promote-main:
     needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Fast-forward main to the released commit
+        run: git push origin "${{ needs.release-please.outputs.sha }}:refs/heads/main"
+
+  deploy:
+    needs: [release-please, promote-main]
     if: needs.release-please.outputs.server_released == 'true'
     permissions:
       contents: read
@@ -41,7 +75,7 @@ jobs:
     secrets: inherit
 
   publish-client:
-    needs: release-please
+    needs: [release-please, promote-main]
     if: needs.release-please.outputs.client_released == 'true'
     runs-on: ubuntu-latest
     permissions:

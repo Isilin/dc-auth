@@ -120,8 +120,20 @@ les couleurs dans `pages/layout.tsx` ; une app absente de la liste garde le thè
 
 - **Image** : `ghcr.io/isilin/dc-auth`, construite par GitHub Actions (`deploy-prod.yml`), jamais sur
   forge. Coolify tire `:latest` à chaque déploiement.
+- **Branches** : gitflow. Les PR visent `develop` et y sont fusionnées en squash ; `main` ne
+  reçoit que les versions publiées, et seul le workflow de release y écrit. Aucune PR ne ramène
+  `main` dans `develop`. Correctif urgent : une PR `fix:` vers `develop`, puis la PR de release.
+- **Titres de PR** : le titre devient le message du commit et la ligne du CHANGELOG. C'est un
+  commit conventionnel en anglais (`feat: …`, `fix: …`, `perf: …`, `feat!: …` pour un changement
+  cassant), vérifié par `pr-title.yml`. `chore:`, `ci:`, `docs:`, `test:`, `refactor:` et `build:`
+  n'apparaissent pas dans le CHANGELOG.
 - **Versions** : release-please, un composant pour le serveur (déploiement) et un pour le paquet
-  client (publication npm par _trusted publishing_, avec provenance).
+  client (publication npm par _trusted publishing_, avec provenance). Une seule PR de release reste
+  ouverte sur `develop` ; la fusionner pose les tags, avance `main` sur ce commit, déploie le
+  serveur et publie le client (`release-please.yml`). Release-please ne tourne que si la variable
+  de dépôt `RELEASES_ENABLED` vaut `true`. « Deploy prod » se lance aussi à la main avec un tag
+  (retour arrière) ou une branche. Les migrations ne vont qu'en avant : elles doivent rester
+  compatibles avec la version précédente.
 - **Base** : `dc_auth` sur forge-pg, rôle propriétaire `dc_auth_app` non superuser, collation ICU
   `en-US`, CONNECT retiré à PUBLIC (même procédure que Dreadcast Simulator).
 

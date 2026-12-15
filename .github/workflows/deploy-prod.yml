@@ -5,7 +5,7 @@ name: 'Deploy prod'
 #
 # - Called by release-please.yml after each server release (ref = its tag).
 # - Run by hand to deploy or roll back: Actions > Deploy prod > Run workflow,
-#   with a tag (dc-auth-server-v0.1.0) or a branch (main).
+#   with a tag (dc-auth-server-v0.1.0) or a branch (develop).
 on:
   workflow_call:
     inputs:
@@ -18,7 +18,7 @@ on:
       ref:
         description: 'Git ref to deploy: a release tag, or a branch'
         required: true
-        default: 'main'
+        default: 'develop'
         type: string
 
 concurrency:
