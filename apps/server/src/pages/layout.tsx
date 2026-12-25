@@ -50,6 +50,16 @@ const STYLE = `
   --radius: 0;
   --font: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, sans-serif;
 }
+/* DC DeepDive: its dark console panels and violet action; dark only. */
+:root[data-app="deepdive"] {
+  color-scheme: dark;
+  --bg: #101317; --panel: #161a20; --ink: #e4e8ed; --muted: #9aa5b1;
+  --line: #252b33; --field-line: #6b7785;
+  --accent: #7c5ce0; --accent-ink: #ffffff; --link: #b9a2ff; --focus: #b9a2ff;
+  --ok: #5fdc9f; --warn: #ff8f8f;
+  --radius: 6px;
+  --font: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); }
 header { display: flex; justify-content: space-between; align-items: center;

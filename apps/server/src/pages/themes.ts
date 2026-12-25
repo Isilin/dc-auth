@@ -3,7 +3,7 @@
  * page of an app's authorization request wears that app's colours and names
  * it, so leaving the app for dc-auth does not feel like landing elsewhere.
  */
-export type AppThemeId = 'neutral' | 'simulator' | 'knx';
+export type AppThemeId = 'neutral' | 'simulator' | 'knx' | 'deepdive';
 
 export interface AppTheme {
   readonly id: AppThemeId;
@@ -24,6 +24,7 @@ const APP_THEMES: ReadonlyArray<{ prefix: string; theme: AppTheme }> = [
     theme: { id: 'simulator', label: 'Dreadcast Simulator' },
   },
   { prefix: 'knx', theme: { id: 'knx', label: 'KNX' } },
+  { prefix: 'deepdive', theme: { id: 'deepdive', label: 'DC DeepDive' } },
 ];
 
 export const themeForClient = (name: string | null | undefined): AppTheme =>

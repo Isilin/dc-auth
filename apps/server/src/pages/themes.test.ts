@@ -7,6 +7,11 @@ describe('themeForClient', () => {
     expect(themeForClient('dc-simulator').id).toBe('simulator');
     expect(themeForClient('dc-simulator-dev').id).toBe('simulator');
     expect(themeForClient('knx-dev')).toEqual({ id: 'knx', label: 'KNX' });
+    expect(themeForClient('deepdive')).toEqual({
+      id: 'deepdive',
+      label: 'DC DeepDive',
+    });
+    expect(themeForClient('deepdive-dev').id).toBe('deepdive');
   });
 
   it('stays neutral for an unknown or look-alike client', () => {
