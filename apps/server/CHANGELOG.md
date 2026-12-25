@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Isilin/dc-auth/compare/dc-auth-server-v0.2.0...dc-auth-server-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* dress the sign-in page for DC DeepDive ([#8](https://github.com/Isilin/dc-auth/issues/8)) ([466f594](https://github.com/Isilin/dc-auth/commit/466f594f6a3693f617af7c125fa14bd1c1c8727a))
+
 ## [0.2.0](https://github.com/Isilin/dc-auth/compare/dc-auth-server-v0.1.1...dc-auth-server-v0.2.0) (2026-12-06)
 
 
